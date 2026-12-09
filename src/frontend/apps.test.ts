@@ -411,15 +411,15 @@ describe('Svelte application surfaces', () => {
     integrationDialog = document.querySelector<HTMLDialogElement>('dialog')!;
     const savedSelections = Array.from(integrationDialog.querySelectorAll('select'));
     expect(savedSelections[0].value).toBe('owltrackers');
-    ['none', 'prettysordid', 'none'].forEach((value, index) => {
+    ['none', 'turnraider', 'none'].forEach((value, index) => {
       savedSelections[index].value = value;
       savedSelections[index].dispatchEvent(new Event('change', { bubbles: true }));
     });
     integrationDialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
     await tick();
     expect(document.querySelector('dialog')).toBeNull();
-    expect(JSON.parse(localStorage.getItem('selectedPokemon')!).owlbear).toMatchObject({ trackers: 'none', initiative: 'prettysordid', diceRoller: 'none' });
-    expect(integrationBadges.map(badge => badge.textContent)).toEqual(['Trackers', 'Pretty Sordid', 'Dice Roller']);
+    expect(JSON.parse(localStorage.getItem('selectedPokemon')!).owlbear).toMatchObject({ trackers: 'none', initiative: 'turnraider', diceRoller: 'none' });
+    expect(integrationBadges.map(badge => badge.textContent)).toEqual(['Trackers', 'Turn Raider', 'Dice Roller']);
     expect(integrationBadges.map(badge => badge.classList.contains('active'))).toEqual([false, true, false]);
 
     const attackLevel = document.querySelector<HTMLInputElement>('input[aria-label="Attack level points"]')!;

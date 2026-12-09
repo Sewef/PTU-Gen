@@ -1,4 +1,16 @@
-import { OWL_TRACKERS_HIDDEN_METADATA_KEY, OWL_TRACKERS_METADATA_KEY, PTU_TOKEN_METADATA_KEY } from './constants.js';
+import { OWL_TRACKERS_HIDDEN_METADATA_KEY, OWL_TRACKERS_METADATA_KEY, PTU_TOKEN_METADATA_KEY, TURN_RAIDER_METADATA_KEY } from './constants.js';
+
+function turnRaiderTrackerLinks(trackers, enabled) {
+    const trackerPath = (name, field) => {
+        const tracker = Array.isArray(trackers) ? trackers.find(entry => String(entry?.name || '').toLowerCase() === name.toLowerCase()) : null;
+        return enabled ? [OWL_TRACKERS_METADATA_KEY, { match: 'name', value: tracker?.name || name }, field] : null;
+    };
+    return {
+        hpKey: trackerPath('HP', 'value'),
+        hpMaxKey: trackerPath('HP', 'max'),
+        shieldKey: trackerPath('Temp HP', 'value')
+    };
+}
 
 function getFiniteNumber(value) {
     const number = Number(value);
@@ -265,7 +277,12 @@ export function createTokenService({ OBR, buildImage, owlbearReady }) {
         const initiativeMatches = pokemon.owlbear.initiative === 'prettysordid'
             ? Boolean(metadata[initiativeKey])
             : !(initiativeKey in metadata);
-        if (trackersMatch && initiativeMatches) return existing;
+        const turnRaider = metadata[TURN_RAIDER_METADATA_KEY];
+        const turnRaiderLinks = turnRaiderTrackerLinks(trackers, pokemon.owlbear.trackers === 'owltrackers');
+        const turnRaiderMatches = pokemon.owlbear.initiative === 'turnraider'
+            ? Array.isArray(turnRaider?.turns) && Object.entries(turnRaiderLinks).every(([key, path]) => JSON.stringify(turnRaider[key]) === JSON.stringify(path))
+            : !(TURN_RAIDER_METADATA_KEY in metadata);
+        if (trackersMatch && initiativeMatches && turnRaiderMatches) return existing;
         await OBR.scene.items.updateItems([tokenId], items => {
             items.forEach(item => {
                 const metadata = { ...(item.metadata || {}) };
@@ -288,6 +305,15 @@ export function createTokenService({ OBR, buildImage, owlbearReady }) {
                 if (pokemon.owlbear.initiative === 'prettysordid') {
                     metadata[initiativeKey] ||= { count: String(Number(pokemon.speed) || 0), active: false, group: 1 };
                 } else delete metadata[initiativeKey];
+                if (pokemon.owlbear.initiative === 'turnraider') {
+                    const current = metadata[TURN_RAIDER_METADATA_KEY] || {};
+                    metadata[TURN_RAIDER_METADATA_KEY] = {
+                        isCurrent: false,
+                        ...current,
+                        turns: Array.isArray(current.turns) ? current.turns : [{ id: crypto.randomUUID(), initiative: getFiniteNumber(pokemon.speed) ?? 0 }],
+                        ...turnRaiderTrackerLinks(metadata[OWL_TRACKERS_METADATA_KEY], pokemon.owlbear.trackers === 'owltrackers')
+                    };
+                } else delete metadata[TURN_RAIDER_METADATA_KEY];
                 item.metadata = metadata;
             });
         });

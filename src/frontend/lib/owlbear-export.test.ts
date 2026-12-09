@@ -10,6 +10,22 @@ const helpers = new Function(`${source}\nreturn { buildOwlbearItem, computeOwlbe
 const { buildOwlbearItem, computeOwlbearBounds } = helpers;
 
 describe('Owlbear token export', () => {
+  it.each(['owltrackers', 'none'])('exports Turn Raider with %s', trackers => {
+    const { item } = buildOwlbearItem({
+      id: 25, name: 'Pikachu', level: 12, stats: { HP: 5, spe: 8 },
+      hitPoints: 20, hitPointsMax: 37, tempHitPoints: 7,
+      owlbear: { initiative: 'turnraider', trackers }
+    });
+    const config = item.metadata['com.sewef.turnraider'];
+    expect(config.isCurrent).toBe(false);
+    expect(config.turns).toEqual([{ id: expect.any(String), initiative: 8 }]);
+    expect(config.turns[0].id).not.toBe(item.id);
+    expect(config.hpKey).toEqual(trackers === 'owltrackers' ? ['com.owl-trackers/trackers', { match: 'name', value: 'HP' }, 'value'] : null);
+    expect(config.hpMaxKey).toEqual(trackers === 'owltrackers' ? ['com.owl-trackers/trackers', { match: 'name', value: 'HP' }, 'max'] : null);
+    expect(config.shieldKey).toEqual(trackers === 'owltrackers' ? ['com.owl-trackers/trackers', { match: 'name', value: 'Temp HP' }, 'value'] : null);
+    expect(item.metadata['com.pretty-initiative/metadata']).toBeUndefined();
+  });
+
   it('keeps configured tracker and initiative metadata on inserted tokens', () => {
     const { item } = buildOwlbearItem({
       id: 25, name: 'Pikachu', shiny: true, level: 12, stats: { HP: 5, spe: 8 }, hitPoints: 20, hitPointsMax: 37, tempHitPoints: 7,

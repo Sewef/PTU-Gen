@@ -46,7 +46,7 @@ function getBulkOwlbearSettings() {
         visible: visibleInput ? visibleInput.checked : true,
         playerId: playerIdInput ? playerIdInput.value.trim() : '',
         trackers: trackersInput?.value === 'owltrackers' ? 'owltrackers' : 'none',
-        initiative: initiativeInput?.value === 'prettysordid' ? 'prettysordid' : 'none'
+        initiative: ['prettysordid', 'turnraider'].includes(initiativeInput?.value) ? initiativeInput.value : 'none'
     };
 }
 

@@ -125,6 +125,21 @@ function buildOwlbearItem(pokemon, position = { x: 0, y: 0 }, imageMetadata = {}
         };
     }
 
+    if (String(pokemon.owlbear?.initiative || 'none').toLowerCase() === 'turnraider') {
+        const trackersEnabled = String(pokemon.owlbear?.trackers || 'none').toLowerCase() === 'owltrackers';
+        // Turn Raider resolves literal keys and stable array selectors, not dotted paths.
+        const trackerPath = (name, field) => trackersEnabled
+            ? ['com.owl-trackers/trackers', { match: 'name', value: name }, field]
+            : null;
+        metadata['com.sewef.turnraider'] = {
+            isCurrent: false,
+            turns: [{ id: generateTokenUUID(), initiative: Number(speed) }],
+            hpKey: trackerPath('HP', 'value'),
+            hpMaxKey: trackerPath('HP', 'max'),
+            shieldKey: trackerPath('Temp HP', 'value')
+        };
+    }
+
     if (String(pokemon.owlbear?.trackers || 'none').toLowerCase() === 'owltrackers') {
         metadata['com.owl-trackers/trackers'] = [
             {

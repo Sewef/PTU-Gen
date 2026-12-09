@@ -1,10 +1,70 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTokenService } from '../../owlbear/tokens.js';
-import { OWL_TRACKERS_HIDDEN_METADATA_KEY, OWL_TRACKERS_METADATA_KEY, PTU_TOKEN_METADATA_KEY } from '../../owlbear/constants.js';
+import { OWL_TRACKERS_HIDDEN_METADATA_KEY, OWL_TRACKERS_METADATA_KEY, PTU_TOKEN_METADATA_KEY, TURN_RAIDER_METADATA_KEY } from '../../owlbear/constants.js';
 
 afterEach(() => vi.useRealTimers());
 
 describe('Owlbear token service', () => {
+  it('links Turn Raider to existing trackers and preserves combat state when integrations change', async () => {
+    const item: any = { id: 'token-1', createdUserId: 'player-1', metadata: {
+      custom: 'preserved',
+      'com.pretty-initiative/metadata': { count: '15', active: true },
+      [OWL_TRACKERS_METADATA_KEY]: [{ id: 'hp', name: 'hp', value: 12, max: 35 }]
+    } };
+    const OBR = {
+      player: { id: 'player-1', getRole: vi.fn(async () => 'PLAYER') },
+      scene: { isReady: vi.fn(async () => true), items: {
+        getItems: vi.fn(async () => [item]),
+        updateItems: vi.fn(async (_ids: string[], update: (items: any[]) => void) => update([item]))
+      } }
+    };
+    const service = createTokenService({ OBR, buildImage: vi.fn(), owlbearReady: Promise.resolve(true) });
+    const pokemon = {
+      owlbear: { tokenId: 'token-1', trackers: 'owltrackers', initiative: 'turnraider' },
+      hitPoints: 20, hitPointsMax: 35, tempHitPoints: 3, injuries: 2, speed: 15
+    };
+    await service.setSceneTokenIntegrations(pokemon, {});
+    const config = item.metadata[TURN_RAIDER_METADATA_KEY];
+    expect(config).toEqual({
+      isCurrent: false,
+      turns: [{ id: expect.any(String), initiative: 15 }],
+      hpKey: [OWL_TRACKERS_METADATA_KEY, { match: 'name', value: 'hp' }, 'value'],
+      hpMaxKey: [OWL_TRACKERS_METADATA_KEY, { match: 'name', value: 'hp' }, 'max'],
+      shieldKey: [OWL_TRACKERS_METADATA_KEY, { match: 'name', value: 'Temp HP' }, 'value']
+    });
+    expect(item.metadata['com.pretty-initiative/metadata']).toBeUndefined();
+    config.isCurrent = true;
+    config.currentTurnId = config.turns[0].id;
+    config.turns[0].initiative = 21;
+    config.turns[0].activationCounters = [{ id: 'counter', value: 2 }];
+    config.turns.push({ id: 'extra', initiative: 5, active: false });
+    const combatState = structuredClone(config);
+    item.metadata[OWL_TRACKERS_METADATA_KEY].reverse();
+    await service.setSceneTokenIntegrations(pokemon, {});
+    expect(OBR.scene.items.updateItems).toHaveBeenCalledOnce();
+    expect(item.metadata[OWL_TRACKERS_METADATA_KEY].find((tracker: any) => tracker.name === 'hp').value).toBe(12);
+
+    pokemon.owlbear.trackers = 'none';
+    await service.setSceneTokenIntegrations(pokemon, {});
+    expect(item.metadata[TURN_RAIDER_METADATA_KEY]).toEqual({ ...combatState, hpKey: null, hpMaxKey: null, shieldKey: null });
+    expect(item.metadata[OWL_TRACKERS_METADATA_KEY]).toBeUndefined();
+
+    pokemon.owlbear.trackers = 'owltrackers';
+    await service.setSceneTokenIntegrations(pokemon, {});
+    expect(item.metadata[TURN_RAIDER_METADATA_KEY].hpKey).toEqual([OWL_TRACKERS_METADATA_KEY, { match: 'name', value: 'HP' }, 'value']);
+    expect(item.metadata[TURN_RAIDER_METADATA_KEY].turns).toEqual(combatState.turns);
+    expect(item.metadata[TURN_RAIDER_METADATA_KEY].currentTurnId).toBe(combatState.currentTurnId);
+
+    pokemon.owlbear.initiative = 'prettysordid';
+    await service.setSceneTokenIntegrations(pokemon, {});
+    expect(item.metadata[TURN_RAIDER_METADATA_KEY]).toBeUndefined();
+    expect(item.metadata['com.pretty-initiative/metadata']).toMatchObject({ count: '15', active: false });
+    pokemon.owlbear.trackers = 'none';
+    pokemon.owlbear.initiative = 'none';
+    await service.setSceneTokenIntegrations(pokemon, {});
+    expect(item.metadata).toEqual({ custom: 'preserved' });
+  });
+
   it.each(['PLAYER', 'GM'])('updates integrations on a linked token owned by a %s', async role => {
     const item: any = { id: 'token-1', createdUserId: 'player-1', metadata: { custom: 'preserved' } };
     const OBR = {

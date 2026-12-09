@@ -18,7 +18,7 @@ export const OWLBEAR_INTEGRATIONS: Record<OwlbearIntegrationKind, {
   initiative: {
     label: 'Initiative',
     emptyLabel: 'Initiative',
-    options: [{ value: 'none', label: 'None' }, { value: 'prettysordid', label: 'Pretty Sordid' }]
+    options: [{ value: 'none', label: 'None' }, { value: 'prettysordid', label: 'Pretty Sordid' }, { value: 'turnraider', label: 'Turn Raider' }]
   },
   diceRoller: {
     label: 'Dice roller',

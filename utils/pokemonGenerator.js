@@ -720,7 +720,7 @@ class PokemonGenerator {
    * @param {boolean|string} options.owlbearvisible - Owlbear token visibility
    * @param {string} options.owlbearplayerid - Owlbear created user id
    * @param {string} options.owlbeartrackers - Owlbear tracker integration: 'none' or 'owltrackers'
-   * @param {string} options.owlbearinitiative - Owlbear initiative integration: 'none' or 'prettysordid'
+   * @param {string} options.owlbearinitiative - Owlbear initiative integration: 'none', 'prettysordid' or 'turnraider'
    * @param {string} options.owlbeardiceroller - Owlbear dice roller integration: 'none' or 'justdices'
    * @param {string} options.dataset - Dataset to use: 'core', 'community', 'homebrew'. Default: 'core'
    * @param {string|string[]} options.fandex - FanDexes to apply as overrides. Comma-separated or array.
@@ -808,7 +808,7 @@ class PokemonGenerator {
       visible: options.owlbearvisible === undefined ? true : options.owlbearvisible === true || options.owlbearvisible === 'true',
       playerId: String(options.owlbearplayerid || '').trim(),
       trackers: String(options.owlbeartrackers || 'none').toLowerCase() === 'owltrackers' ? 'owltrackers' : 'none',
-      initiative: String(options.owlbearinitiative || 'none').toLowerCase() === 'prettysordid' ? 'prettysordid' : 'none',
+      initiative: ['prettysordid', 'turnraider'].includes(String(options.owlbearinitiative || 'none').toLowerCase()) ? String(options.owlbearinitiative).toLowerCase() : 'none',
       diceRoller: String(options.owlbeardiceroller || 'none').toLowerCase() === 'justdices' ? 'justdices' : 'none'
     };
     
@@ -976,7 +976,7 @@ class PokemonGenerator {
       visible: options.owlbearvisible === undefined ? true : options.owlbearvisible === true || options.owlbearvisible === 'true',
       playerId: String(options.owlbearplayerid || '').trim(),
       trackers: String(options.owlbeartrackers || 'none').toLowerCase() === 'owltrackers' ? 'owltrackers' : 'none',
-      initiative: String(options.owlbearinitiative || 'none').toLowerCase() === 'prettysordid' ? 'prettysordid' : 'none',
+      initiative: ['prettysordid', 'turnraider'].includes(String(options.owlbearinitiative || 'none').toLowerCase()) ? String(options.owlbearinitiative).toLowerCase() : 'none',
       diceRoller: String(options.owlbeardiceroller || 'none').toLowerCase() === 'justdices' ? 'justdices' : 'none'
     };
     const zeroBaseStats = {
