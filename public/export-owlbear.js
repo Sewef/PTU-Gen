@@ -111,7 +111,12 @@ function buildOwlbearItem(pokemon, position = { x: 0, y: 0 }, imageMetadata = {}
     const hpMax = Number.isFinite(Number(pokemon.hitPointsMax)) ? Number(pokemon.hitPointsMax) : formulaMax;
     const hpValue = Number.isFinite(Number(pokemon.hitPoints)) ? Number(pokemon.hitPoints) : hpMax;
     const tempHpValue = Math.max(0, Math.trunc(Number(pokemon.tempHitPoints) || 0));
-    const speed = String(Number.isFinite(Number(pokemon.stats?.spe)) ? Number(pokemon.stats?.spe) : 0);
+    const combatStageMultipliers = { '-6': .4, '-5': .5, '-4': .6, '-3': .7, '-2': .8, '-1': .9, 0: 1, 1: 1.2, 2: 1.4, 3: 1.6, 4: 1.8, 5: 2, 6: 2.2 };
+    const speedStat = Number.isFinite(Number(pokemon.stats?.spe)) ? Number(pokemon.stats.spe) : 0;
+    const speedStage = Math.max(-6, Math.min(6, Math.trunc(Number(pokemon.combatStages?.spe) || 0)));
+    const finalSpeed = Math.floor(speedStat * combatStageMultipliers[speedStage]);
+    const initiativeBonus = Number.isFinite(Number(pokemon.initiativeBonus)) ? Math.trunc(Number(pokemon.initiativeBonus)) : 0;
+    const initiative = finalSpeed + initiativeBonus;
     const scale = OWLBEAR_SIZE_SCALES[pokemon.otherInfo?.sizeCategory] || 1;
     const visible = pokemon.owlbear?.visible !== undefined ? Boolean(pokemon.owlbear.visible) : true;
     const createdUserId = String(pokemon.owlbear?.playerId || '').trim();
@@ -119,7 +124,7 @@ function buildOwlbearItem(pokemon, position = { x: 0, y: 0 }, imageMetadata = {}
 
     if (String(pokemon.owlbear?.initiative || 'none').toLowerCase() === 'prettysordid') {
         metadata['com.pretty-initiative/metadata'] = {
-            count: speed,
+            count: String(initiative),
             active: false,
             group: 1
         };
@@ -133,7 +138,7 @@ function buildOwlbearItem(pokemon, position = { x: 0, y: 0 }, imageMetadata = {}
             : null;
         metadata['com.sewef.turnraider'] = {
             isCurrent: false,
-            turns: [{ id: generateTokenUUID(), initiative: Number(speed) }],
+            turns: [{ id: generateTokenUUID(), initiative }],
             hpKey: trackerPath('HP', 'value'),
             hpMaxKey: trackerPath('HP', 'max'),
             shieldKey: trackerPath('Temp HP', 'value')

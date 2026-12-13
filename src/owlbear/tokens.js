@@ -17,6 +17,21 @@ function getFiniteNumber(value) {
     return Number.isFinite(number) ? number : null;
 }
 
+function getPokemonInitiative(pokemon) {
+    return getFiniteNumber(pokemon?.initiative) ?? getFiniteNumber(pokemon?.speed) ?? 0;
+}
+
+function updateTurnRaiderInitiative(value, initiative) {
+    const current = value || {};
+    const turns = Array.isArray(current.turns) ? current.turns : [];
+    return {
+        ...current,
+        turns: turns.length > 0
+            ? turns.map((turn, index) => index === 0 ? { ...turn, initiative } : turn)
+            : [{ id: crypto.randomUUID(), initiative }]
+    };
+}
+
 function createTempHpTracker(value) {
     return {
         id: `${Date.now()}-${Math.floor(Math.random() * 10000)}`,
@@ -267,6 +282,7 @@ export function createTokenService({ OBR, buildImage, owlbearReady }) {
         if (!existing) throw new Error('The linked token no longer exists in this scene.');
         const ownerRole = await getPlayerRole(String(existing.createdUserId || ''));
         const initiativeKey = 'com.pretty-initiative/metadata';
+        const desiredInitiative = getPokemonInitiative(pokemon);
         const metadata = existing.metadata || {};
         const trackers = metadata[OWL_TRACKERS_METADATA_KEY];
         const trackerNames = Array.isArray(trackers) ? trackers.map(tracker => String(tracker?.name || '').toLowerCase()) : [];
@@ -275,17 +291,18 @@ export function createTokenService({ OBR, buildImage, owlbearReady }) {
                 metadata[OWL_TRACKERS_HIDDEN_METADATA_KEY] === (ownerRole === 'GM')
             : !(OWL_TRACKERS_METADATA_KEY in metadata) && !(OWL_TRACKERS_HIDDEN_METADATA_KEY in metadata);
         const initiativeMatches = pokemon.owlbear.initiative === 'prettysordid'
-            ? Boolean(metadata[initiativeKey])
+            ? Boolean(metadata[initiativeKey]) && getFiniteNumber(metadata[initiativeKey].count) === desiredInitiative
             : !(initiativeKey in metadata);
         const turnRaider = metadata[TURN_RAIDER_METADATA_KEY];
         const turnRaiderLinks = turnRaiderTrackerLinks(trackers, pokemon.owlbear.trackers === 'owltrackers');
         const turnRaiderMatches = pokemon.owlbear.initiative === 'turnraider'
-            ? Array.isArray(turnRaider?.turns) && Object.entries(turnRaiderLinks).every(([key, path]) => JSON.stringify(turnRaider[key]) === JSON.stringify(path))
+            ? Array.isArray(turnRaider?.turns) && getFiniteNumber(turnRaider.turns[0]?.initiative) === desiredInitiative &&
+                Object.entries(turnRaiderLinks).every(([key, path]) => JSON.stringify(turnRaider[key]) === JSON.stringify(path))
             : !(TURN_RAIDER_METADATA_KEY in metadata);
         if (trackersMatch && initiativeMatches && turnRaiderMatches) return existing;
         await OBR.scene.items.updateItems([tokenId], items => {
             items.forEach(item => {
-                const metadata = { ...(item.metadata || {}) };
+                const metadata = item.metadata || (item.metadata = {});
                 if (pokemon.owlbear.trackers === 'owltrackers') {
                     const trackers = Array.isArray(metadata[OWL_TRACKERS_METADATA_KEY]) ? [...metadata[OWL_TRACKERS_METADATA_KEY]] : [];
                     const defaults = [
@@ -303,18 +320,20 @@ export function createTokenService({ OBR, buildImage, owlbearReady }) {
                     delete metadata[OWL_TRACKERS_HIDDEN_METADATA_KEY];
                 }
                 if (pokemon.owlbear.initiative === 'prettysordid') {
-                    metadata[initiativeKey] ||= { count: String(Number(pokemon.speed) || 0), active: false, group: 1 };
+                    const current = metadata[initiativeKey];
+                    if (current && typeof current === 'object' && typeof current.active === 'boolean') {
+                        current.count = String(desiredInitiative);
+                    } else {
+                        metadata[initiativeKey] = { count: String(desiredInitiative), active: false, group: 1 };
+                    }
                 } else delete metadata[initiativeKey];
                 if (pokemon.owlbear.initiative === 'turnraider') {
-                    const current = metadata[TURN_RAIDER_METADATA_KEY] || {};
                     metadata[TURN_RAIDER_METADATA_KEY] = {
                         isCurrent: false,
-                        ...current,
-                        turns: Array.isArray(current.turns) ? current.turns : [{ id: crypto.randomUUID(), initiative: getFiniteNumber(pokemon.speed) ?? 0 }],
+                        ...updateTurnRaiderInitiative(metadata[TURN_RAIDER_METADATA_KEY], desiredInitiative),
                         ...turnRaiderTrackerLinks(metadata[OWL_TRACKERS_METADATA_KEY], pokemon.owlbear.trackers === 'owltrackers')
                     };
                 } else delete metadata[TURN_RAIDER_METADATA_KEY];
-                item.metadata = metadata;
             });
         });
         const [updated] = await OBR.scene.items.getItems([tokenId]);
@@ -371,6 +390,11 @@ export function createTokenService({ OBR, buildImage, owlbearReady }) {
         const desiredHpMax = getFiniteNumber(pokemon.hitPointsMax);
         const desiredInjuries = Math.max(0, Math.trunc(getFiniteNumber(pokemon.captureState?.standardCounts?.injuries) || 0));
         const desiredTempHp = Math.max(0, Math.trunc(getFiniteNumber(pokemon.tempHitPoints) || 0));
+        const desiredInitiative = getPokemonInitiative(pokemon);
+        const initiativeIntegration = String(pokemon.owlbear?.initiative || 'none').toLowerCase();
+        const prettyInitiativeKey = 'com.pretty-initiative/metadata';
+        const prettyInitiative = existing.metadata?.[prettyInitiativeKey];
+        const turnRaider = existing.metadata?.[TURN_RAIDER_METADATA_KEY];
         const desiredImageUrl = String(pokemon.imageUrl || '').trim();
         const nameChanged = existing.name !== desiredName || (existing.text?.plainText !== undefined && existing.text.plainText !== desiredName);
         const imageChanged = Boolean(desiredImageUrl && existing.image?.url !== desiredImageUrl);
@@ -380,7 +404,9 @@ export function createTokenService({ OBR, buildImage, owlbearReady }) {
         );
         const injuriesChanged = trackersEnabled && injuriesTracker && Number(injuriesTracker.value) !== desiredInjuries;
         const tempHpChanged = trackersEnabled && Array.isArray(trackers) && (!tempHpTracker || Number(tempHpTracker.value) !== desiredTempHp);
-        if (!nameChanged && !imageChanged && !hpChanged && !injuriesChanged && !tempHpChanged) {
+        const prettyInitiativeChanged = initiativeIntegration === 'prettysordid' && getFiniteNumber(prettyInitiative?.count) !== desiredInitiative;
+        const turnRaiderInitiativeChanged = initiativeIntegration === 'turnraider' && getFiniteNumber(turnRaider?.turns?.[0]?.initiative) !== desiredInitiative;
+        if (!nameChanged && !imageChanged && !hpChanged && !injuriesChanged && !tempHpChanged && !prettyInitiativeChanged && !turnRaiderInitiativeChanged) {
             rememberTokenState(tokenId, existing);
             return existing;
         }
@@ -397,25 +423,38 @@ export function createTokenService({ OBR, buildImage, owlbearReady }) {
                     item.image.url = desiredImageUrl;
                 }
 
-                if (!trackersEnabled || (!hpChanged && !injuriesChanged && !tempHpChanged)) return;
-                const itemTrackers = item.metadata?.[OWL_TRACKERS_METADATA_KEY];
-                if (!Array.isArray(itemTrackers)) return;
-                const updatedTrackers = itemTrackers.map(tracker => {
-                    const name = String(tracker?.name || '').toLowerCase();
-                    if (name === 'hp') return {
-                        ...tracker,
-                        ...(desiredHp !== null ? { value: desiredHp } : {}),
-                        ...(desiredHpMax !== null ? { max: desiredHpMax } : {})
-                    };
-                    if (name === 'injuries') return { ...tracker, value: desiredInjuries };
-                    if (name === 'temp hp') return { ...tracker, value: desiredTempHp };
-                    return tracker;
-                });
-                if (!tempHpTracker) updatedTrackers.push(createTempHpTracker(desiredTempHp));
-                item.metadata = {
-                    ...(item.metadata || {}),
-                    [OWL_TRACKERS_METADATA_KEY]: updatedTrackers
-                };
+                const metadata = item.metadata || (item.metadata = {});
+                if (trackersEnabled && (hpChanged || injuriesChanged || tempHpChanged)) {
+                    const itemTrackers = metadata[OWL_TRACKERS_METADATA_KEY];
+                    if (Array.isArray(itemTrackers)) {
+                        const updatedTrackers = itemTrackers.map(tracker => {
+                            const name = String(tracker?.name || '').toLowerCase();
+                            if (name === 'hp') return {
+                                ...tracker,
+                                ...(desiredHp !== null ? { value: desiredHp } : {}),
+                                ...(desiredHpMax !== null ? { max: desiredHpMax } : {})
+                            };
+                            if (name === 'injuries') return { ...tracker, value: desiredInjuries };
+                            if (name === 'temp hp') return { ...tracker, value: desiredTempHp };
+                            return tracker;
+                        });
+                        if (!tempHpTracker) updatedTrackers.push(createTempHpTracker(desiredTempHp));
+                        metadata[OWL_TRACKERS_METADATA_KEY] = updatedTrackers;
+                    }
+                }
+                if (prettyInitiativeChanged) {
+                    const current = metadata[prettyInitiativeKey];
+                    if (current && typeof current === 'object' && typeof current.active === 'boolean') {
+                        // Pretty Sordid updates this nested draft field directly. Using
+                        // the same mutation guarantees its items.onChange subscriber fires.
+                        current.count = String(desiredInitiative);
+                    } else {
+                        metadata[prettyInitiativeKey] = { count: String(desiredInitiative), active: false, group: 1 };
+                    }
+                }
+                if (turnRaiderInitiativeChanged) {
+                    metadata[TURN_RAIDER_METADATA_KEY] = updateTurnRaiderInitiative(metadata[TURN_RAIDER_METADATA_KEY], desiredInitiative);
+                }
             });
         });
         const [updated] = await OBR.scene.items.getItems([tokenId]);

@@ -197,6 +197,40 @@ describe('Svelte application surfaces', () => {
     }
   });
 
+  it('synchronizes initiative changes to the linked Owlbear token', async () => {
+    history.replaceState({}, '', '/details.html?embedded=true');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ natures: [], evolutionsRemaining: 0 }))));
+    const synchronizedInitiatives: number[] = [];
+    vi.stubGlobal('parent', {
+      postMessage(message: any) {
+        if (message.type !== 'ptu-owlbear-command') return;
+        if (message.command === 'sync-token') synchronizedInitiatives.push(message.payload.pokemon.initiative);
+        queueMicrotask(() => window.dispatchEvent(new MessageEvent('message', {
+          origin: location.origin,
+          data: {
+            type: 'ptu-owlbear-command-result', requestId: message.requestId, ok: true,
+            token: { id: 'token-1', visible: true }
+          }
+        })));
+      }
+    });
+    localStorage.setItem('selectedPokemon', JSON.stringify({
+      id: 25, name: 'Pikachu', level: 12, stats: { HP: 7, atk: 10, def: 6, spA: 8, spD: 7, spe: 10 },
+      owlbear: { tokenId: 'token-1', trackers: 'none', initiative: 'prettysordid' }
+    }));
+    instances.push(mount(DetailsApp, { target: document.getElementById('app')! }));
+    await vi.waitFor(() => expect(document.querySelector('.owlbear-token-status')?.textContent).toBe('Token linked'));
+
+    document.querySelector<HTMLButtonElement>('button[aria-label="Increase initiative bonus by 5"]')!.click();
+    await vi.waitFor(() => expect(synchronizedInitiatives).toEqual([15]));
+
+    const speedCombatStage = document.querySelector<HTMLInputElement>('input[aria-label="Speed combat stage"]')!;
+    speedCombatStage.value = '1';
+    speedCombatStage.dispatchEvent(new Event('input', { bubbles: true }));
+    speedCombatStage.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => expect(synchronizedInitiatives).toEqual([15, 17]));
+  });
+
   it('adds generated Pokémon to history only when their card is opened', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
@@ -520,6 +554,26 @@ describe('Svelte application surfaces', () => {
     for (const category of ['Physical', 'Special', 'Speed']) {
       expect(document.querySelector(`output[aria-label="${category} evade"]`)?.textContent).toBe('9');
     }
+    const initiativeBonus = document.querySelector<HTMLInputElement>('input[aria-label="Initiative bonus or penalty"]')!;
+    expect(initiativeBonus.value).toBe('0');
+    initiativeBonus.value = '-2';
+    initiativeBonus.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(JSON.parse(localStorage.getItem('selectedPokemon')!).initiativeBonus).toBe(-2);
+    expect(document.querySelector('output[aria-label="Initiative total"]')?.textContent).toBe('8');
+    const speedCombatStage = document.querySelector<HTMLInputElement>('input[aria-label="Speed combat stage"]')!;
+    speedCombatStage.value = '1';
+    speedCombatStage.dispatchEvent(new Event('input', { bubbles: true }));
+    speedCombatStage.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(document.querySelector('output[aria-label="Initiative total"]')?.textContent).toBe('10');
+    document.querySelector<HTMLButtonElement>('button[aria-label="Increase initiative bonus by 5"]')!.click();
+    await tick();
+    expect(document.querySelector('output[aria-label="Initiative total"]')?.textContent).toBe('15');
+    expect(JSON.parse(localStorage.getItem('selectedPokemon')!).initiativeBonus).toBe(3);
+    document.querySelector<HTMLButtonElement>('button[aria-label="Decrease initiative bonus by 5"]')!.click();
+    await tick();
+    expect(document.querySelector('output[aria-label="Initiative total"]')?.textContent).toBe('10');
   });
 
   it('lets move and ability pickers switch to their global lists', async () => {

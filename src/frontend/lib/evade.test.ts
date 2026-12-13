@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizePokemon } from './pokemon';
-import { evade } from './stats';
+import { evade, initiative } from './stats';
 
 describe('Evade', () => {
   it('defaults the general bonus to zero and rounds stat contributions down', () => {
@@ -29,5 +29,20 @@ describe('Evade', () => {
     expect(evade(pokemon, 'def')).toEqual({ base: 0, bonus: 2, total: 2 });
     pokemon.evadeBonus = -4;
     expect(evade(pokemon, 'spD').total).toBe(0);
+  });
+});
+
+describe('Initiative', () => {
+  it('uses final Speed and defaults its modifier to zero', () => {
+    const pokemon = normalizePokemon({ stats: { spe: 20 }, combatStages: { spe: 2 } });
+    expect(pokemon.initiativeBonus).toBe(0);
+    expect(initiative(pokemon)).toEqual({ speed: 28, bonus: 0, total: 28 });
+  });
+
+  it('adds bonuses and penalties without changing final Speed', () => {
+    const pokemon = normalizePokemon({ stats: { spe: 20 }, combatStages: { spe: -2 }, initiativeBonus: -3 });
+    expect(initiative(pokemon)).toEqual({ speed: 16, bonus: -3, total: 13 });
+    pokemon.initiativeBonus = 5;
+    expect(initiative(pokemon)).toEqual({ speed: 16, bonus: 5, total: 21 });
   });
 });

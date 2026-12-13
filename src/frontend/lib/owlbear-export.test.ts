@@ -46,6 +46,17 @@ describe('Owlbear token export', () => {
     expect(item.metadata['com.pretty-initiative/metadata']).toMatchObject({ count: '8', active: false });
   });
 
+  it('exports final Speed plus the initiative bonus', () => {
+    const pokemon = {
+      id: 25, name: 'Pikachu', level: 12, stats: { HP: 5, spe: 20 },
+      combatStages: { spe: 2 }, initiativeBonus: -3, owlbear: { initiative: 'prettysordid' }
+    };
+    expect(buildOwlbearItem(pokemon).item.metadata['com.pretty-initiative/metadata'].count).toBe('25');
+
+    pokemon.owlbear.initiative = 'turnraider';
+    expect(buildOwlbearItem(pokemon).item.metadata['com.sewef.turnraider'].turns[0].initiative).toBe(25);
+  });
+
   it('uses the active Battle-Only Form sprite', () => {
     const { item } = buildOwlbearItem({
       id: 448, name: 'Lucario', activeBattleOnlyFormIcon: '448-mega', level: 50,

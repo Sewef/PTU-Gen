@@ -38,10 +38,12 @@ describe('Owlbear token service', () => {
     config.turns[0].initiative = 21;
     config.turns[0].activationCounters = [{ id: 'counter', value: 2 }];
     config.turns.push({ id: 'extra', initiative: 5, active: false });
-    const combatState = structuredClone(config);
     item.metadata[OWL_TRACKERS_METADATA_KEY].reverse();
     await service.setSceneTokenIntegrations(pokemon, {});
-    expect(OBR.scene.items.updateItems).toHaveBeenCalledOnce();
+    expect(OBR.scene.items.updateItems).toHaveBeenCalledTimes(2);
+    expect(item.metadata[TURN_RAIDER_METADATA_KEY].turns[0]).toMatchObject({ initiative: 15, activationCounters: [{ id: 'counter', value: 2 }] });
+    expect(item.metadata[TURN_RAIDER_METADATA_KEY].turns[1]).toEqual({ id: 'extra', initiative: 5, active: false });
+    const combatState = structuredClone(item.metadata[TURN_RAIDER_METADATA_KEY]);
     expect(item.metadata[OWL_TRACKERS_METADATA_KEY].find((tracker: any) => tracker.name === 'hp').value).toBe(12);
 
     pokemon.owlbear.trackers = 'none';
@@ -380,6 +382,69 @@ describe('Owlbear token service', () => {
     expect(item.metadata[OWL_TRACKERS_METADATA_KEY]).toEqual(expect.arrayContaining([
       expect.objectContaining({ name: 'Temp HP', variant: 'value', color: 3, value: 6 })
     ]));
+  });
+
+  it('synchronizes initiative to Pretty Sordid while preserving its combat state', async () => {
+    const item: any = {
+      id: 'token-1', name: 'Testmon',
+      metadata: { 'com.pretty-initiative/metadata': { count: '12', active: true, group: 3 } }
+    };
+    const prettyMetadata = item.metadata['com.pretty-initiative/metadata'];
+    const OBR = {
+      scene: {
+        isReady: vi.fn(async () => true),
+        items: {
+          getItems: vi.fn(async () => [item]),
+          updateItems: vi.fn(async (_ids: string[], update: (items: any[]) => void) => update([item]))
+        }
+      }
+    };
+    const service = createTokenService({ OBR, buildImage: vi.fn(), owlbearReady: Promise.resolve(true) });
+
+    await service.syncPokemonToSceneToken({
+      name: 'Testmon', initiative: 27, captureState: { standardCounts: {} },
+      owlbear: { tokenId: 'token-1', trackers: 'none', initiative: 'prettysordid' }
+    });
+
+    expect(item.metadata['com.pretty-initiative/metadata']).toEqual({ count: '27', active: true, group: 3 });
+    expect(item.metadata['com.pretty-initiative/metadata']).toBe(prettyMetadata);
+    expect(OBR.scene.items.updateItems).toHaveBeenCalledOnce();
+  });
+
+  it('synchronizes initiative to Turn Raider without replacing its turns or counters', async () => {
+    const turns = [
+      { id: 'main', initiative: 12, activationCounters: [{ id: 'counter', value: 2 }] },
+      { id: 'extra', initiative: 5, active: false }
+    ];
+    const item: any = {
+      id: 'token-1', name: 'Testmon',
+      metadata: { [TURN_RAIDER_METADATA_KEY]: { isCurrent: true, currentTurnId: 'main', turns } }
+    };
+    const OBR = {
+      scene: {
+        isReady: vi.fn(async () => true),
+        items: {
+          getItems: vi.fn(async () => [item]),
+          updateItems: vi.fn(async (_ids: string[], update: (items: any[]) => void) => update([item]))
+        }
+      }
+    };
+    const service = createTokenService({ OBR, buildImage: vi.fn(), owlbearReady: Promise.resolve(true) });
+
+    await service.syncPokemonToSceneToken({
+      name: 'Testmon', initiative: 27, captureState: { standardCounts: {} },
+      owlbear: { tokenId: 'token-1', trackers: 'none', initiative: 'turnraider' }
+    });
+
+    expect(item.metadata[TURN_RAIDER_METADATA_KEY]).toEqual({
+      isCurrent: true,
+      currentTurnId: 'main',
+      turns: [
+        { id: 'main', initiative: 27, activationCounters: [{ id: 'counter', value: 2 }] },
+        { id: 'extra', initiative: 5, active: false }
+      ]
+    });
+    expect(OBR.scene.items.updateItems).toHaveBeenCalledOnce();
   });
 
   it('synchronizes a transformed sprite without requiring Owl Trackers', async () => {

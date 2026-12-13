@@ -30,3 +30,9 @@ export function evade(pokemon: Pokemon, stat: 'def' | 'spD' | 'spe') {
   const bonus = Number.isFinite(Number(pokemon.evadeBonus)) ? Math.trunc(Number(pokemon.evadeBonus)) : 0;
   return { base, bonus, total: Math.max(0, Math.min(9, base + bonus)) };
 }
+
+export function initiative(pokemon: Pokemon) {
+  const speed = totalStat(pokemon, 'spe');
+  const bonus = Number.isFinite(Number(pokemon.initiativeBonus)) ? Math.trunc(Number(pokemon.initiativeBonus)) : 0;
+  return { speed, bonus, total: speed + bonus };
+}

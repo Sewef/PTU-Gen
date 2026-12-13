@@ -55,6 +55,7 @@ export interface Pokemon extends JsonRecord {
   tempHitPoints?: number;
   damageReduction?: number;
   evadeBonus?: number;
+  initiativeBonus?: number;
   hpFormula?: string;
   fiveStrikeMode?: 'multiplicative' | 'additive';
   movePower?: 'twisted' | 'weird' | null;

@@ -5,6 +5,7 @@
   import { OWLBEAR_INTEGRATIONS } from '../lib/owlbear-integrations';
   import { applyTokenToPokemon } from '../lib/owlbear-token';
   import { pokemonImage } from '../lib/pokemon';
+  import { initiative } from '../lib/stats';
   import ExportMenu from './ExportMenu.svelte';
   import OwlbearIntegrationBadges from './OwlbearIntegrationBadges.svelte';
   import OwlbearSettingsModal from './OwlbearSettingsModal.svelte';
@@ -28,6 +29,8 @@
     return JSON.stringify([
       String(pokemon.owlbear.tokenId || '').trim(),
       pokemon.owlbear.trackers,
+      pokemon.owlbear.initiative,
+      initiative(pokemon).total,
       String(pokemon.name || 'Pokémon'),
       String(pokemon.nickname || ''),
       Boolean(pokemon.shiny),
@@ -52,6 +55,8 @@
   $effect(() => {
     const tokenId = String(pokemon.owlbear.tokenId || '').trim();
     const trackers = pokemon.owlbear.trackers;
+    const initiativeTracker = pokemon.owlbear.initiative;
+    const initiativeTotal = initiative(pokemon).total;
     const name = String(pokemon.name || 'Pokémon');
     const nickname = String(pokemon.nickname || '');
     const shiny = Boolean(pokemon.shiny);
@@ -65,7 +70,7 @@
     formStateInitialized = true;
 
     const syncKey = JSON.stringify([
-      tokenId, trackers, name, nickname, shiny, hitPoints, hitPointsMax,
+      tokenId, trackers, initiativeTracker, initiativeTotal, name, nickname, shiny, hitPoints, hitPointsMax,
       tempHitPoints, injuries, battleOnlyFormIcon
     ]);
     if (!embedded || !tokenId || !linked || !tokenStateLoaded || syncKey === lastConfirmedSyncKey) return;
@@ -80,8 +85,9 @@
         hitPointsMax,
         tempHitPoints,
         ...(formChanged ? { imageUrl: pokemonImage(pokemon, 'full') } : {}),
+        initiative: initiativeTotal,
         captureState: { standardCounts: { injuries } },
-        owlbear: { tokenId, trackers }
+        owlbear: { tokenId, trackers, initiative: initiativeTracker }
       };
       void requestOwlbear('sync-token', { pokemon: snapshot })
         .then((result) => {
@@ -199,7 +205,7 @@
       const snapshot = {
         owlbear: { tokenId, trackers: settings.trackers, initiative: settings.initiative },
         hitPoints: pokemon.hitPoints, hitPointsMax: pokemon.hitPointsMax, tempHitPoints: pokemon.tempHitPoints,
-        injuries: pokemon.captureState?.standardCounts?.injuries || 0, speed: pokemon.stats.spe
+        injuries: pokemon.captureState?.standardCounts?.injuries || 0, initiative: initiative(pokemon).total
       };
       void action(() => requestOwlbear('set-token-integrations', { pokemon: snapshot }), tokenId);
     }
