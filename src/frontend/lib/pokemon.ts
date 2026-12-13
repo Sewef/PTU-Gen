@@ -139,7 +139,7 @@ export function normalizePokemon(raw: any): Pokemon {
   pokemon.combatStages = Object.fromEntries(
     COMBAT_STAGE_KEYS.map(stat => [stat, Number(storedCombatStages[stat]) || 0])
   ) as Pokemon['combatStages'];
-  pokemon.captureState ||= { useErrata: false, standardCounts: {}, standardFlags: {}, errataFlags: {}, rarityBonus: 0 };
+  pokemon.captureState ||= { useErrata: true, standardCounts: {}, standardFlags: {}, errataFlags: {}, rarityBonus: 0 };
   pokemon.captureState.standardCounts ||= {};
   pokemon.captureState.standardFlags ||= {};
   pokemon.captureState.errataFlags ||= {};

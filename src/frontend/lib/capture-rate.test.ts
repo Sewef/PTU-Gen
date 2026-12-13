@@ -7,7 +7,7 @@ function pokemon(overrides: Record<string, any> = {}) {
     name: 'Testmon', level: 10, types: ['Normal'],
     stats: { HP: 5, atk: 5, def: 5, spA: 5, spD: 5, spe: 5 },
     hitPoints: 25, hitPointsMax: 100,
-    captureState: { useErrata: false, standardCounts: {}, standardFlags: {}, errataFlags: {}, rarityBonus: 0 },
+    captureState: { useErrata: true, standardCounts: {}, standardFlags: {}, errataFlags: {}, rarityBonus: 0 },
     ...overrides
   });
 }
